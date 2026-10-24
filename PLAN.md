@@ -108,3 +108,23 @@ background. Proposed; waiting for Franco's go-ahead on the format.
 
 ### Phase C: release (only when asked)
 - [x] Version bump to **0.9.1** (Franco, 2026-10-15), universal DMG, release
+
+### Fixes reported by Franco
+- [ ] F1 Simulator runtimes: size the image, not its mount (Franco, 2026-10-24: "add it to
+      alpheus's checklist").
+      - **The bug:** `simulators::runtime_volumes` runs `du` on
+        `/Library/Developer/CoreSimulator/Volumes/<runtime>`. That path is a read-only, sealed APFS
+        volume mounted from a disk image (`/dev/disk5s1`, 17 GiB), so the card counts the image's
+        contents: 16.5 GB for iOS 27.0 (24A434).
+      - **The space actually taken** is the image file: 8.1 GB, at
+        `/System/Library/AssetsV2/com_apple_MobileAsset_iOSSimulatorRuntime/<hash>.asset/AssetData/Restore/*.dmg`.
+        `xcrun simctl runtime list -j` gives it as `sizeBytes` (8067000161), with `path`,
+        `mountPath`, `kind`, `deletable` and the runtime's id.
+      - **The card's advice "delete the listed path with sudo" fails,** because the mount can't be
+        written.
+      - **Fix, test first,** with a fixture of that JSON:
+        - Size disk-image runtimes from `sizeBytes`, and skip their mount points in the `du`.
+        - Keep `du` for real bundle folders under `Profiles/Runtimes`.
+        - Offer `xcrun simctl runtime delete <id>` (or Xcode → Settings → Components), and drop
+          the sudo advice.
+        - Say when a runtime has a verified copy in the NAS's `Offload/simulators/`.
