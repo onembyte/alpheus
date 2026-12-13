@@ -169,5 +169,5 @@ background. Proposed; waiting for Franco's go-ahead on the format.
           `~/.cache` on macOS, one row per subfolder (decision unless known); toolchain dot-folders
           (information).
       - **Already handled by hand that day,** so a fresh scan will not show them: the Dictator VM was deleted
-        (Franco's OK); `kolk-vendor-recovery` was copied to the old MacBook (`~/mac-offload/` there) and checked
-        file by file before removal; the Chrome copies wait for Franco's answer.
+        (Franco's OK); `kolk-vendor-recovery` is being copied to the old MacBook (`~/mac-offload/` there) and is
+        removed here only once every file's checksum matches; the Chrome copies wait for Franco's answer.
