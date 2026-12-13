@@ -128,3 +128,46 @@ background. Proposed; waiting for Franco's go-ahead on the format.
         - Offer `xcrun simctl runtime delete <id>` (or Xcode → Settings → Components), and drop
           the sudo advice.
         - Say when a runtime has a verified copy in the NAS's `Offload/simulators/`.
+- [ ] F2 Space Alpheus never saw (Franco, 2026-12-13: "why alpheus do not see those??? its really important to
+      send all this info to the alpheus session to fix that"). The Mac had 0.4 GB free and could not install the
+      macOS 27.3 update (about 15 to 20 GB needed). Alpheus 0.9.1 showed 1.6 GB reclaimable; a manual `du -sxk`
+      pass by an HQ session the same evening found about 45 GB it never showed. Measured 2026-12-13:
+      - **27.8 GB, Chrome's leftover copies of itself.** `$(getconf DARWIN_USER_TEMP_DIR)/../X/com.google.Chrome.code_sign_clone`
+        held 19 `code_sign_clone.XXXXXX` folders of 1.47 GB each (Dec 4 to Dec 10). Chrome copies its app there
+        on each launch and leaves the copy behind after a crash or an update. Safe to delete only while Chrome is
+        not running (`pgrep -x "Google Chrome"`). Other Chromium browsers do the same (Comet is installed): match
+        `X/*code_sign_clone*`. Nothing in `src-tauri/src` reads `/private/var/folders`; this user's folder there
+        was 30.2 GB (`X` 27.8, `C` 1.6, `T` 0.8).
+      - **12 GB, a VM disk.** `~/Library/Application Support/AgentHarness/vm` (Dictator.app,
+        `org.telegram.agent-harness`): `disk.raw` and `base.raw`, sparse files of 16 GiB each. Franco had it
+        deleted; `df` went from 0.4 to 9.6 GiB, so it freed about 9.2 GB, not 12: `disk.raw` is an APFS clone of
+        `base.raw` and `du` counts their shared blocks twice. Only Claude's `vm_bundles` has a card
+        (scan.rs:800). Wanted: a VM-image card under "needs a decision" (`*.raw`, `*.img`, `*.qcow2`, `*.vmdk`,
+        `*.sparsebundle`, Virtualization.framework folders holding `efi-variables` or `machine-identifier`),
+        sized as "up to N GB" when clones may share space, and History recording what `df` really gained.
+      - **8.0 GB, `~/.cache`, skipped on macOS.** scan.rs:707 reads it only when `~/Library/Caches` is missing,
+        that is on Linux, and `find_artifacts` (scan.rs:195) skips every dot-folder. Inside:
+        `kolk-vendor-recovery` 4.2 GB (a Go cache and mutation-test copies from 2026-10-01, stale),
+        `codex-runtimes` 2.8 GB (`codex-primary-runtime` 1.2 GB in use; `codex-runtime-install-*` 1.5 GB was an
+        install running that day: never offer a fresh one), `laundry-shop-test` 0.6 GB, `clang` 0.2 GB.
+      - **Other folders never shown:** `~/.claude/projects` 5.1 GB (transcripts: an offload candidate, never
+        automatic), `~/.vscode` 2.3, `~/.local` 2.2, `~/.npm` 1.6 (the package-manager card showed 34 MB, so
+        `~/.npm/_cacache` looks missed: check), `~/.npm-global` 1.6, `~/.cargo` 1.5, `~/.codex-api` 1.0,
+        `~/.rustup` 0.8, `~/.BurpSuite` 0.6, `~/.dotnet10` 0.6, `~/.expo` 0.5; WhatsApp's group container 2.8
+        and Telegram's 1.2 (cleared in the apps); `/Applications` 23.4, `/opt/homebrew` 9.4,
+        `/private/var/db` 3.6, `/private/var/vm` 2.0 (swap).
+      - **The free-space figure disagreed:** the sidebar said "1.5 GB free of 228 GB" while `df -h
+        /System/Volumes/Data` said 9.6 GiB at the same moment. Check which number it reads and whether it was
+        the snapshot (Phase S).
+      - **The cause:** the cards come from a fixed list of known places, so a new space hog stays invisible.
+        **Fix, tests first** with fixtures of the layout above:
+        - Reconcile: compare the volume's used space with what the cards and the breakdown explain, and list
+          every folder of 1 GB or more that no card covers ("Unexplained", top-down from the A2 walker: the
+          home folder with its dot-folders and `Library/Application Support/*`, `/private/var/folders/<user>`,
+          `/Applications`, `/opt/homebrew`).
+        - New cards: Chromium `code_sign_clone` (safe while that browser is closed); VM images (decision);
+          `~/.cache` on macOS, one row per subfolder (decision unless known); toolchain dot-folders
+          (information).
+      - **Already handled by hand that day,** so a fresh scan will not show them: the Dictator VM was deleted
+        (Franco's OK); `kolk-vendor-recovery` was copied to the old MacBook (`~/mac-offload/` there) and checked
+        file by file before removal; the Chrome copies wait for Franco's answer.
