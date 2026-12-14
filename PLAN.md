@@ -177,5 +177,8 @@ background. Proposed; waiting for Franco's go-ahead on the format.
         `vm_images.rs` (one decision card per Virtualization-framework VM under Application Support). 10 tests in
         `tests/hidden_space_test.rs`; the whole suite green. A real scan that evening: the 27.8 GB card, "19
         copies left behind since 2026-12-04; none is in use", and 0.4 GB of old `~/.cache` folders.
+      - **Seen after:** by 22:21 the same day the Mac had rebooted into macOS 27.3 (26C60), the 19 copies were gone
+        and free space was 36 GiB, yet History has no `code-sign-clones` entry: they went by the reboot or by Chrome
+        itself, not through the card. Worth knowing for the card's text (a restart may clear them) once confirmed.
       - **Left in F2:** the "Unexplained" list (every folder of 1 GB or more no card covers) and the free-space
         figure check.
