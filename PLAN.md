@@ -171,3 +171,11 @@ background. Proposed; waiting for Franco's go-ahead on the format.
       - **Already handled by hand that day,** so a fresh scan will not show them: the Dictator VM was deleted
         (Franco's OK); `kolk-vendor-recovery` was copied to the old MacBook (`~/mac-offload/` there, with its
         checksum list), all 11,843 file checksums matched, then it was removed here (`df` 9.6 to 14 GiB); the Chrome copies wait for Franco's answer.
+      - **Done 2026-12-13 (`c3ebca5`), the new cards:** `code_sign_clones.rs` (safe; the denylist opens for
+        exactly `X/<bundle>.code_sign_clone/code_sign_clone.<id>`; copies a running program uses are skipped at
+        scan and again at removal), `dot_cache.rs` (macOS `~/.cache`, folders quiet for 30 days, a decision),
+        `vm_images.rs` (one decision card per Virtualization-framework VM under Application Support). 10 tests in
+        `tests/hidden_space_test.rs`; the whole suite green. A real scan that evening: the 27.8 GB card, "19
+        copies left behind since 2026-12-04; none is in use", and 0.4 GB of old `~/.cache` folders.
+      - **Left in F2:** the "Unexplained" list (every folder of 1 GB or more no card covers) and the free-space
+        figure check.
