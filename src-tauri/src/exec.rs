@@ -58,6 +58,7 @@ pub const RM_ALLOWED: &[&str] = &[
     "colima",
     "spotify-cache",
     "claude-vm",
+    "code-sign-clones",
     "leftovers",
     "stale-downloads",
     "trash",
@@ -95,6 +96,12 @@ fn verified_paths(card: &Card) -> Result<Vec<PathBuf>, String> {
         if scan::is_denied(p) {
             return Err(format!("refusing: {} is on the denylist", p.display()));
         }
+    }
+    if card.id == crate::code_sign_clones::CARD_ID {
+        // A browser started since the scan may run from one of these copies.
+        let running = crate::code_sign_clones::running_paths()
+            .ok_or("cannot list running programs, so no browser copy is removed")?;
+        return Ok(crate::code_sign_clones::drop_in_use(paths, &running));
     }
     Ok(paths)
 }

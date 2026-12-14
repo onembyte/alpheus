@@ -51,6 +51,13 @@ pub fn home() -> PathBuf {
 pub fn is_denied(p: &Path) -> bool {
     let h = home();
     if !p.starts_with(&h) {
+        // Chromium's leftover app copies in this user's temp folder, and nothing
+        // else there (code_sign_clones.rs).
+        if let Some(x) = crate::code_sign_clones::x_dir() {
+            if crate::code_sign_clones::is_clone_path_in(&x, p) {
+                return false;
+            }
+        }
         let system_allowed = [
             Path::new("/var/cache/pacman/pkg"),
             Path::new("/var/log/journal"),
@@ -118,7 +125,7 @@ pub fn du_kb(path: &Path) -> u64 {
 }
 
 pub fn scan_all() -> Vec<Card> {
-    let scanners: [fn() -> Vec<Card>; 8] = [
+    let scanners: [fn() -> Vec<Card>; 11] = [
         scan_projects,
         scan_platform_dev,
         scan_caches,
@@ -127,6 +134,9 @@ pub fn scan_all() -> Vec<Card> {
         scan_stale_downloads,
         crate::superseded::scan,
         crate::ollama::scan,
+        crate::code_sign_clones::scan,
+        crate::dot_cache::scan,
+        crate::vm_images::scan,
     ];
     let mut cards: Vec<Card> = std::thread::scope(|s| {
         let handles: Vec<_> = scanners.iter().map(|f| s.spawn(*f)).collect();

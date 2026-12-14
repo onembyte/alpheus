@@ -9,7 +9,9 @@ pub mod apfs;
 pub mod breakdown;
 pub mod browse;
 pub mod categories;
+pub mod code_sign_clones;
 pub mod disk;
+pub mod dot_cache;
 pub mod dupes;
 pub mod exec;
 pub mod google;
@@ -25,6 +27,7 @@ pub mod simulators;
 pub mod snapshot;
 pub mod superseded;
 pub mod tree;
+pub mod vm_images;
 pub mod walker;
 
 use std::collections::HashMap;
