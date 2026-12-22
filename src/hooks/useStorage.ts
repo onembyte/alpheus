@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import * as api from "../api";
 import { shownCards, type CardSnapshot } from "../storage/snapshot";
+import { watchUsage } from "../storage/usage";
 import type { Card, DiskUsage, DryRun, HistoryEntry, Tier } from "../types";
 
 export interface ModalState {
@@ -27,9 +29,19 @@ export function useStorage() {
   const [error, setError] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
 
-  const refreshUsage = useCallback(() => {
-    api.diskUsage().then(setUsage).catch(() => {});
+  // The free-space figure: read on demand, once a minute, and on focus.
+  const usageFeed = useRef<ReturnType<typeof watchUsage> | null>(null);
+  useEffect(() => {
+    const unlisten = (un: Promise<() => void>) => () => void un.then((f) => f());
+    const feed = watchUsage(setUsage, {
+      read: api.diskUsage,
+      onTick: (f) => unlisten(listen<DiskUsage>("disk-usage", (e) => f(e.payload))),
+      onFocus: (f) => unlisten(getCurrentWindow().onFocusChanged((e) => f(e.payload))),
+    });
+    usageFeed.current = feed;
+    return feed.stop;
   }, []);
+  const refreshUsage = useCallback(() => usageFeed.current?.refresh(), []);
 
   const refreshHistory = useCallback(() => {
     api.getHistory().then(setHistory).catch(() => {});

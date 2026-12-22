@@ -191,5 +191,11 @@ background. Proposed; waiting for Franco's go-ahead on the format.
       - **Seen after:** by 22:21 the same day the Mac had rebooted into macOS 27.3 (26C60), the 19 copies were gone
         and free space was 36 GiB, yet History has no `code-sign-clones` entry: they went by the reboot or by Chrome
         itself, not through the card. Worth knowing for the card's text (a restart may clear them) once confirmed.
-      - **Left in F2:** the "Unexplained" list (every folder of 1 GB or more no card covers) and the free-space
-        figure check.
+      - **Done 2026-12-22, the free-space figure:** it is `df`'s number, not the snapshot (the snapshot holds no
+        free space). The window read it only at launch, after a scan and after a removal, so space freed outside
+        Alpheus never showed; the menu bar reads it every 60 s. Now that 60 s reading goes to the window too
+        (`disk-usage` event), and the window reads again when it comes to the front (`src/storage/usage.ts`, 5
+        tests). `disk_usage` no longer runs on the main thread. Not compiled yet: the `lib.rs` part, which needs the
+        full Tauri build (under 2 GB free).
+      - **Left in F2:** the "Unexplained" list (every folder of 1 GB or more no card covers), the `~/.npm` figure
+        check, and History recording what `df` really gained.

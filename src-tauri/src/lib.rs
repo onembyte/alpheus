@@ -64,7 +64,7 @@ impl ScanState {
 
 pub struct SettingsState(pub Mutex<AppSettings>);
 
-#[tauri::command]
+#[tauri::command(async)]
 fn disk_usage() -> DiskUsage {
     disk::usage()
 }
@@ -291,7 +291,14 @@ fn warn_threshold(app: &AppHandle) -> f64 {
 }
 
 fn update_tray(app: &AppHandle) {
-    let title = tray_title(&disk::usage(), warn_threshold(app));
+    show_usage(app, disk::usage());
+}
+
+/// Puts one `df` reading in the menu bar and in the window, so the two never
+/// disagree.
+fn show_usage(app: &AppHandle, usage: DiskUsage) {
+    let _ = app.emit("disk-usage", usage);
+    let title = tray_title(&usage, warn_threshold(app));
     let handle = app.clone();
     let _ = app.run_on_main_thread(move || {
         if let Some(tray) = handle.tray_by_id("main-tray") {
@@ -395,7 +402,8 @@ pub fn run() {
                 let mut warned_low = false;
                 loop {
                     std::thread::sleep(std::time::Duration::from_secs(60));
-                    update_tray(&handle);
+                    let usage = disk::usage();
+                    show_usage(&handle, usage);
 
                     // Keep the storage detail's top level true between walks.
                     // Only while someone can see it: diskutil isn't free.
@@ -421,7 +429,7 @@ pub fn run() {
                         )
                     };
 
-                    let free_gb = disk::usage().free_kb as f64 / (1024.0 * 1024.0);
+                    let free_gb = usage.free_kb as f64 / (1024.0 * 1024.0);
                     if free_gb < threshold_gb {
                         if !warned_low {
                             warned_low = true;
