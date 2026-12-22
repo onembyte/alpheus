@@ -125,7 +125,7 @@ pub fn du_kb(path: &Path) -> u64 {
 }
 
 pub fn scan_all() -> Vec<Card> {
-    let scanners: [fn() -> Vec<Card>; 11] = [
+    let scanners: [fn() -> Vec<Card>; 12] = [
         scan_projects,
         scan_platform_dev,
         scan_caches,
@@ -136,6 +136,7 @@ pub fn scan_all() -> Vec<Card> {
         crate::ollama::scan,
         crate::code_sign_clones::scan,
         crate::dot_cache::scan,
+        crate::npx_cache::scan,
         crate::vm_images::scan,
     ];
     let mut cards: Vec<Card> = std::thread::scope(|s| {
@@ -757,6 +758,33 @@ struct Spec {
     candidates: Vec<PathBuf>,
 }
 
+/// The package managers' download caches in the home folder `h`. What `npx`
+/// keeps beside npm's has a card of its own (npx_cache.rs): tools run from it.
+pub fn package_caches(h: &Path) -> Vec<PathBuf> {
+    [
+        h.join(".npm/_cacache"),
+        h.join("Library/pnpm/store"),
+        h.join(".local/share/pnpm/store"),
+        h.join(".local/share/NuGet"),
+        h.join(".nuget/packages"),
+        h.join("Library/Caches/ms-playwright"),
+        h.join(".cache/ms-playwright"),
+        h.join("Library/Caches/CocoaPods"),
+        h.join("Library/Caches/colima"),
+        h.join("go/pkg/mod"),
+        h.join(".cache/go-build"),
+        h.join(".cache/pip"),
+        h.join(".cache/uv"),
+        h.join(".cache/pypoetry/cache"),
+        h.join(".cache/pypoetry/artifacts"),
+        h.join(".cache/huggingface/hub"),
+        h.join(".cargo/registry/cache"),
+    ]
+    .into_iter()
+    .filter(|p| p.exists())
+    .collect()
+}
+
 fn scan_simple() -> Vec<Card> {
     let h = home();
     let specs = vec![
@@ -813,24 +841,7 @@ fn scan_simple() -> Vec<Card> {
             title: "Package-manager caches (npm, pnpm, pip, uv, go, nuget)",
             tier: Tier::Safe,
             description: "npm, pnpm, NuGet, Pip, UV, Poetry, HuggingFace, Go module and Playwright caches. Everything re-downloads on demand when building.",
-            candidates: vec![
-                h.join(".npm/_cacache"),
-                h.join("Library/pnpm/store"),
-                h.join(".local/share/pnpm/store"),
-                h.join(".local/share/NuGet"),
-                h.join("Library/Caches/ms-playwright"),
-                h.join(".cache/ms-playwright"),
-                h.join("Library/Caches/CocoaPods"),
-                h.join("Library/Caches/colima"),
-                h.join("go/pkg/mod"),
-                h.join(".cache/go-build"),
-                h.join(".cache/pip"),
-                h.join(".cache/uv"),
-                h.join(".cache/pypoetry/cache"),
-                h.join(".cache/pypoetry/artifacts"),
-                h.join(".cache/huggingface/hub"),
-                h.join(".cargo/registry/cache"),
-            ],
+            candidates: package_caches(&h),
         },
         Spec {
             id: "trash",

@@ -17,6 +17,7 @@ pub mod exec;
 pub mod google;
 pub mod history;
 pub mod last_state;
+pub mod npx_cache;
 pub mod ollama;
 pub mod qos;
 pub mod rules;

@@ -202,7 +202,13 @@ background. Proposed; waiting for Franco's go-ahead on the format.
         evening: 147 GB in 62 folders against 4.1 GB in 9 cards; the biggest are Fusion's builds 11.5, Bambu prints
         7.0, AssetsV2 4.6 + 2.3, DaVinci Resolve 4.6, `~/.claude/projects` 4.1 + 1.1. The answer took 1.2 s; the walk
         before it 315 s at a load average of 100 to 240 (41 s under Gate A's load).
-      - **Checked 2026-12-22:** the whole app compiles (F1 and the free-space change too) and all 102 Rust tests pass;
+      - **Checked 2026-12-22:** the whole app compiles (F1 and the free-space change too) and all 102 Rust tests passed then;
         built offline from `~/.cargo/registry/src`. Not checked: how the new section looks in the running app
         (`node_modules` is not installed here, so no frontend build).
-      - **Left in F2:** the `~/.npm` figure check, and History recording what `df` really gained.
+      - **Done 2026-12-22, `~/.npm`:** the card's figure was right for npm's own cache (`_cacache`); it never looked at
+        `~/.npm/_npx`, the tools `npx` installs and never clears (0.55 GB of 0.7 today; taken to be most of the
+        1.6 GB on 2026-12-13, which can't be measured any more). New card "Tools npx keeps" (`npx_cache.rs`, 6 tests):
+        a decision, so auto-clean never takes it; folders a running program uses are skipped at scan and again at
+        removal, as are folders changed in the last day. `~/.nuget/packages` (1.3 GB) was missed the same way and is
+        now in the package-manager card, which is safe tier: auto-clean takes it too where that card is ticked.
+      - **Left in F2:** History recording what `df` really gained.
