@@ -91,6 +91,15 @@ pub struct View {
     pub openable: bool,
 }
 
+/// One node without its insides, as [`Tree::folders`] hands them out.
+pub struct Folder {
+    pub name: String,
+    /// `None` for the root, and for nodes not (or no longer) in the tree.
+    pub parent: Option<NodeId>,
+    /// Bytes directly in it, plus folders folded into it.
+    pub own: u64,
+}
+
 pub struct Tree {
     nodes: Mutex<Vec<Node>>,
     /// The remainder node and the total the whole tree must add up to.
@@ -262,6 +271,25 @@ impl Tree {
             at = n[i].parent;
         }
         None
+    }
+
+    /// Every node by id, parents before their children. Rows still being
+    /// measured again (see `stage`) hold nothing here: the folder they are for
+    /// still counts them.
+    pub fn folders(&self) -> Vec<Folder> {
+        let n = self.nodes.lock().unwrap();
+        let mut detached = vec![false; n.len()];
+        n.iter()
+            .enumerate()
+            .map(|(i, x)| {
+                detached[i] = i != Self::ROOT && x.parent.is_none_or(|p| detached[p]);
+                Folder {
+                    name: x.name.clone(),
+                    parent: x.parent.filter(|_| !detached[i]),
+                    own: if detached[i] { 0 } else { x.own },
+                }
+            })
+            .collect()
     }
 
     /// `focus` and `levels` levels below it, each node's children biggest

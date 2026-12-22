@@ -14,9 +14,11 @@ use crate::apfs::Container;
 use crate::categories;
 use crate::qos;
 use crate::tree::{NodeId, State, Tree, View};
+use crate::unexplained::{Folders, Report};
 use crate::walker::{self, Shared};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
+use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
@@ -101,6 +103,7 @@ struct Core {
     paths: HashMap<NodeId, PathBuf>,
     /// Where the Data volume is mounted (`/System/Volumes/Data` on macOS).
     data: PathBuf,
+    home: PathBuf,
     focus: Mutex<Option<NodeId>>,
     finished: Mutex<Option<u64>>,
     started: u64,
@@ -175,6 +178,7 @@ impl Session {
             shared: Arc::new(Shared::default()),
             paths: jobs.iter().map(|(p, id)| (*id, p.clone())).collect(),
             data,
+            home,
             focus: Mutex::new(None),
             finished: Mutex::new(None),
             started: now(),
@@ -303,6 +307,40 @@ impl Session {
             chains[i] = chain;
         }
         chains
+    }
+
+    /// Every folder of at least `min` bytes that none of `cards` (the paths of
+    /// every card, as the user sees them) covers. `None` until the walk has
+    /// measured everything. `sizes` measures card paths deeper than the rows
+    /// the walk kept.
+    pub fn unexplained(
+        &self,
+        cards: &[PathBuf],
+        min: u64,
+        sizes: impl Fn(&[PathBuf]) -> HashMap<PathBuf, u64>,
+    ) -> Option<Report> {
+        let c = &self.core;
+        if self.running() || c.shared.cancel.load(Relaxed) {
+            return None;
+        }
+        let folders = Folders::new(c.tree.folders(), &c.paths);
+        let device = std::fs::symlink_metadata(&c.data).map(|m| m.dev()).ok();
+        let here: Vec<(&PathBuf, PathBuf)> = cards
+            .iter()
+            .filter_map(|p| Some((p, c.data.join(p.strip_prefix("/").ok()?))))
+            .filter(|(_, at)| std::fs::symlink_metadata(at).is_ok_and(|m| Some(m.dev()) == device))
+            .collect();
+        let deeper: Vec<PathBuf> = here
+            .iter()
+            .filter(|(_, at)| !folders.knows(at))
+            .map(|(p, _)| (*p).clone())
+            .collect();
+        let measured = sizes(&deeper);
+        let covered = here
+            .into_iter()
+            .map(|(p, at)| (at, measured.get(p).map_or(0, |kb| kb * 1024)))
+            .collect();
+        Some(folders.report(&covered, &c.data, &c.home, min))
     }
 
     /// The result as kept for the next launch (see `last_state`): three

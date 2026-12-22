@@ -501,7 +501,7 @@ fn scan_simulators() -> Vec<Card> {
                 description: "Stranded simulator devices are on disk, but a simulator is currently booted. Quit Simulator, then rescan — Alpheus will offer to remove them.".into(),
                 tier: Tier::Manual,
                 size_kb: stranded_kb,
-                paths: vec![],
+                paths: stranded.iter().map(|d| d.path.to_string_lossy().to_string()).collect(),
                 proof: Some(proof),
                 action: ActionKind::Explain,
                 command_display: None,
@@ -540,7 +540,7 @@ fn scan_simulators() -> Vec<Card> {
             description: "Bootable simulators, each carrying its own data volume. Erasing one is a judgement call about a working device, so Alpheus only shows where the space went: use `xcrun simctl erase <udid>` for the ones you no longer need.".into(),
             tier: Tier::Manual,
             size_kb: live_kb,
-            paths: vec![],
+            paths: live.iter().map(|d| d.path.to_string_lossy().to_string()).collect(),
             proof: Some(
                 live.iter()
                     .map(|d| format!("{}  ·  {}", detail(d), d.udid))

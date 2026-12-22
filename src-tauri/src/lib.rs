@@ -27,6 +27,7 @@ pub mod simulators;
 pub mod snapshot;
 pub mod superseded;
 pub mod tree;
+pub mod unexplained;
 pub mod vm_images;
 pub mod walker;
 
@@ -180,6 +181,25 @@ fn breakdown_locate(paths: Vec<String>, slot: State<Slot>) -> Vec<Vec<usize>> {
     slot.current()
         .map(|s| s.locate(&paths))
         .unwrap_or_else(|| vec![vec![]; paths.len()])
+}
+
+/// Folders of 1 GB or more that no card of the last live scan covers. `None`
+/// until the walk has finished. Read-only, like the walk itself.
+#[tauri::command(async)]
+fn breakdown_unexplained(
+    slot: State<Slot>,
+    cards: State<ScanState>,
+) -> Option<unexplained::Report> {
+    let session = slot.current()?;
+    let paths: Vec<std::path::PathBuf> = {
+        let cards = cards.0.lock().unwrap();
+        cards
+            .values()
+            .flat_map(|c| &c.paths)
+            .map(Into::into)
+            .collect()
+    };
+    session.unexplained(&paths, unexplained::MIN_BYTES, scan::du_many_kb)
 }
 
 /// Opens System Settings at Privacy & Security → Full Disk Access. A fixed
@@ -345,6 +365,7 @@ pub fn run() {
             breakdown_focus,
             breakdown_cancel,
             breakdown_locate,
+            breakdown_unexplained,
             open_full_disk_access,
             breakdown_cached,
             cards_cached

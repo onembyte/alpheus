@@ -113,5 +113,8 @@ export function useBreakdown(cards: Card[] | null) {
     api.openFullDiskAccess().catch(() => {});
   }, []);
 
-  return { screen: view, links, start, cancel, open, up, openFullDiskAccess };
+  /** When this session's walk ended; null while it runs. */
+  const finished = state.live?.finished ?? null;
+
+  return { screen: view, links, finished, start, cancel, open, up, openFullDiskAccess };
 }

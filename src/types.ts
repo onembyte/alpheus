@@ -92,3 +92,22 @@ export interface BreakdownPayload {
   started: number;
   finished: number | null;
 }
+
+/** A folder no card covers (Rust `unexplained::Row`). */
+export interface UnexplainedRow {
+  path: string;
+  /** What no card and no other row holds. */
+  bytes: number;
+  /** The folder holds more than that: the rest is in cards or other rows. */
+  rest: boolean;
+  /** What it is, when it's a folder Alpheus knows. */
+  what: string | null;
+}
+
+export interface UnexplainedReport {
+  /** Biggest first. */
+  rows: UnexplainedRow[];
+  listed: number;
+  in_cards: number;
+  small: number;
+}

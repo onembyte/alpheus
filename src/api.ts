@@ -7,6 +7,7 @@ import type {
   DryRun,
   ExecResult,
   HistoryEntry,
+  UnexplainedReport,
 } from "./types";
 
 export const diskUsage = () => invoke<DiskUsage>("disk_usage");
@@ -28,6 +29,9 @@ export const breakdownCached = () => invoke<BreakdownPayload | null>("breakdown_
 /** For each path, the storage detail rows holding it (root first). */
 export const breakdownLocate = (paths: string[]) =>
   invoke<number[][]>("breakdown_locate", { paths });
+/** Folders of 1 GB or more no card covers; null until the walk has finished. */
+export const breakdownUnexplained = () =>
+  invoke<UnexplainedReport | null>("breakdown_unexplained");
 export const openFullDiskAccess = () => invoke<void>("open_full_disk_access");
 /** The last finished scan's cards and when it ran, for the instant launch. */
 export const cardsCached = () => invoke<[Card[], number] | null>("cards_cached");

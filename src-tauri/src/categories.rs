@@ -86,6 +86,8 @@ const PROJECT_ROOTS: &[&str] = &[
 
 /// Folders kept below each walked folder; app bundles keep none.
 const LEVELS: usize = 3;
+/// Temp folders sit deep: `/private/var/folders/<x>/<user>/X/<what>`.
+const PRIVATE_LEVELS: usize = 6;
 
 /// One folder or file to walk, and where its row goes.
 pub struct Job {
@@ -122,6 +124,10 @@ pub fn plan(data: &Path, home: &Path) -> Vec<Job> {
                 }
             }
             "opt" | "usr" => jobs.push(job(Category::Developer, None, path, format!("/{name}"))),
+            "private" => jobs.push(Job {
+                levels: PRIVATE_LEVELS,
+                ..job(Category::SystemData, None, path, format!("/{name}"))
+            }),
             _ => jobs.push(job(Category::SystemData, None, path, format!("/{name}"))),
         }
     }

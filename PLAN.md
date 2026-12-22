@@ -136,9 +136,7 @@ background. Proposed; waiting for Franco's go-ahead on the format.
         has `SHA256SUMS`, is not `.partial`, and its `.dmg` is on that list with the same size; a share that does
         not answer in 3 s is given up on. Tried against the real iOS 27.0 copy: found in 10 ms.
       - **Also fixed:** runtimes were never shown when no simulator device was left.
-      - **Not checked yet:** the card in the running app with a runtime installed (none is on this Mac), and a full
-        Tauri build: the disk had under 2 GB free, so the tests ran in a small harness without `lib.rs`, `google.rs`,
-        `browse.rs` and the CLI.
+      - **Not checked yet:** the card in the running app with a runtime installed (none is on this Mac).
 - [ ] F2 Space Alpheus never saw (Franco, 2026-12-13: "why alpheus do not see those??? its really important to
       send all this info to the alpheus session to fix that"). The Mac had 0.4 GB free and could not install the
       macOS 27.3 update (about 15 to 20 GB needed). Alpheus 0.9.1 showed 1.6 GB reclaimable; a manual `du -sxk`
@@ -195,7 +193,16 @@ background. Proposed; waiting for Franco's go-ahead on the format.
         free space). The window read it only at launch, after a scan and after a removal, so space freed outside
         Alpheus never showed; the menu bar reads it every 60 s. Now that 60 s reading goes to the window too
         (`disk-usage` event), and the window reads again when it comes to the front (`src/storage/usage.ts`, 5
-        tests). `disk_usage` no longer runs on the main thread. Not compiled yet: the `lib.rs` part, which needs the
-        full Tauri build (under 2 GB free).
-      - **Left in F2:** the "Unexplained" list (every folder of 1 GB or more no card covers), the `~/.npm` figure
-        check, and History recording what `df` really gained.
+        tests). `disk_usage` no longer runs on the main thread.
+      - **Done 2026-12-22, the "Unexplained" list** (`unexplained.rs`, 10 tests; `Unexplained.tsx` under Storage
+        detail, 4 tests): once the walk and the scan have finished, every folder of 1 GB or more that no card covers,
+        biggest first, information only. Each byte is listed once, at the deepest folder that holds enough by itself;
+        what is left goes up to the folder above. Known folders say what they are (this is the "toolchain
+        dot-folders" information card). `/private` keeps 6 levels so temp-folder leftovers get rows. A real run that
+        evening: 147 GB in 62 folders against 4.1 GB in 9 cards; the biggest are Fusion's builds 11.5, Bambu prints
+        7.0, AssetsV2 4.6 + 2.3, DaVinci Resolve 4.6, `~/.claude/projects` 4.1 + 1.1. The answer took 1.2 s; the walk
+        before it 315 s at a load average of 100 to 240 (41 s under Gate A's load).
+      - **Checked 2026-12-22:** the whole app compiles (F1 and the free-space change too) and all 102 Rust tests pass;
+        built offline from `~/.cargo/registry/src`. Not checked: how the new section looks in the running app
+        (`node_modules` is not installed here, so no frontend build).
+      - **Left in F2:** the `~/.npm` figure check, and History recording what `df` really gained.
