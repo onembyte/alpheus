@@ -215,17 +215,20 @@ mod simulators_tests {
         );
     }
 
-    /// Runtime images live under /Library and are root-owned. Alpheus measures
-    /// them and must never be able to delete them.
+    /// Runtimes belong to macOS. Alpheus measures them and must never be able to
+    /// delete them.
     #[test]
-    fn test_runtime_volumes_are_never_deletable() {
-        for (path, kb) in simulators::runtime_volumes() {
+    fn test_runtimes_are_never_deletable() {
+        let Some(card) = simulators::scan_runtimes() else {
+            return; // none installed
+        };
+        assert!(card.action == ActionKind::Explain);
+        assert!(card.size_kb > 0, "a reported runtime must have a size");
+        for path in &card.paths {
             assert!(
-                scan::is_denied(&path),
-                "runtime image must stay undeletable: {}",
-                path.display()
+                scan::is_denied(Path::new(path)),
+                "a runtime must stay undeletable: {path}"
             );
-            assert!(kb > 0, "a reported runtime image must have a measured size");
         }
     }
 }

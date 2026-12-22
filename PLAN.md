@@ -110,7 +110,7 @@ background. Proposed; waiting for Franco's go-ahead on the format.
 - [x] Version bump to **0.9.1** (Franco, 2026-10-15), universal DMG, release
 
 ### Fixes reported by Franco
-- [ ] F1 Simulator runtimes: size the image, not its mount (Franco, 2026-10-24: "add it to
+- [x] F1 Simulator runtimes: size the image, not its mount (Franco, 2026-10-24: "add it to
       alpheus's checklist").
       - **The bug:** `simulators::runtime_volumes` runs `du` on
         `/Library/Developer/CoreSimulator/Volumes/<runtime>`. That path is a read-only, sealed APFS
@@ -128,6 +128,17 @@ background. Proposed; waiting for Franco's go-ahead on the format.
         - Offer `xcrun simctl runtime delete <id>` (or Xcode → Settings → Components), and drop
           the sudo advice.
         - Say when a runtime has a verified copy in the NAS's `Offload/simulators/`.
+      - **Done 2026-12-22** (`simulators.rs`, 10 tests in `tests/simulator_runtimes_test.rs`): images are sized from
+        `sizeBytes`, mounts are never measured, real bundle folders still use `du`. The card shows
+        `xcrun simctl runtime delete <id>` (one per line when there are several, none for a runtime macOS marks as
+        not deletable) and stays information only: Alpheus runs nothing. Without Xcode the images are found under
+        `/System/Library/AssetsV2`. A copy counts as checked when `<volume>/Offload/simulators/<OS>-<version>-<build>`
+        has `SHA256SUMS`, is not `.partial`, and its `.dmg` is on that list with the same size; a share that does
+        not answer in 3 s is given up on. Tried against the real iOS 27.0 copy: found in 10 ms.
+      - **Also fixed:** runtimes were never shown when no simulator device was left.
+      - **Not checked yet:** the card in the running app with a runtime installed (none is on this Mac), and a full
+        Tauri build: the disk had under 2 GB free, so the tests ran in a small harness without `lib.rs`, `google.rs`,
+        `browse.rs` and the CLI.
 - [ ] F2 Space Alpheus never saw (Franco, 2026-12-13: "why alpheus do not see those??? its really important to
       send all this info to the alpheus session to fix that"). The Mac had 0.4 GB free and could not install the
       macOS 27.3 update (about 15 to 20 GB needed). Alpheus 0.9.1 showed 1.6 GB reclaimable; a manual `du -sxk`

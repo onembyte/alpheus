@@ -552,32 +552,6 @@ fn scan_simulators() -> Vec<Card> {
         });
     }
 
-    // --- runtime images under /Library: root-owned, report only -------------
-    let volumes = simulators::runtime_volumes();
-    let volumes_kb: u64 = volumes.iter().map(|(_, kb)| kb).sum();
-    if volumes_kb >= 1024 {
-        out.push(Card {
-            id: "xcode-sim-runtimes".into(),
-            title: "iOS runtime images".into(),
-            description: "Full OS images backing the simulators, installed under /Library and owned by root. Alpheus never writes outside your home folder, so this one is yours to run — remove a runtime from Xcode → Settings → Components, or delete the listed path with sudo.".into(),
-            tier: Tier::Manual,
-            size_kb: volumes_kb,
-            paths: volumes
-                .iter()
-                .map(|(p, _)| p.to_string_lossy().to_string())
-                .collect(),
-            proof: Some(
-                volumes
-                    .iter()
-                    .map(|(p, kb)| format!("{}  ·  {}", fmt(*kb), p.display()))
-                    .collect::<Vec<_>>()
-                    .join("\n"),
-            ),
-            action: ActionKind::Explain,
-            command_display: None,
-        });
-    }
-
     out
 }
 
@@ -633,6 +607,7 @@ fn scan_platform_dev() -> Vec<Card> {
         }
 
         out.extend(scan_simulators());
+        out.extend(crate::simulators::scan_runtimes());
     }
 
     // Linux Yay / AUR Cache

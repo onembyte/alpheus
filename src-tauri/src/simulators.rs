@@ -12,9 +12,10 @@
 
 #![cfg(target_os = "macos")]
 
-use crate::scan::{du_many_kb, home};
+use crate::scan::{du_many_kb, home, ActionKind, Card, Tier};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
 
 /// One simulator device directory under `CoreSimulator/Devices/<UDID>`.
 pub struct Device {
@@ -249,23 +250,143 @@ pub fn devices() -> Vec<Device> {
     out
 }
 
-/// Installed runtime images under `/Library` — measurable, but root-owned, so
-/// Alpheus reports them and never touches them.
-pub fn runtime_volumes() -> Vec<(PathBuf, u64)> {
-    let mut found: Vec<PathBuf> = vec![];
-    for root in [
-        "/Library/Developer/CoreSimulator/Volumes",
-        "/Library/Developer/CoreSimulator/Profiles/Runtimes",
-    ] {
-        if let Ok(rd) = std::fs::read_dir(root) {
-            for e in rd.flatten() {
-                found.push(e.path());
+// ---------------------------------------------------------------- runtimes
+
+const RUNTIME_BUNDLES: &str = "/Library/Developer/CoreSimulator/Profiles/Runtimes";
+const MOBILE_ASSETS: &str = "/System/Library/AssetsV2";
+/// How long a saved copy's volume gets to answer; it is usually a network share.
+const SHARE_PATIENCE: Duration = Duration::from_secs(3);
+
+/// A runtime installed as a disk image.
+///
+/// The space it takes is the image file. macOS also mounts that image under
+/// `CoreSimulator/Volumes`, and measuring the mount counts what is inside the
+/// image: 16.5 GB for an iOS 27.0 image of 8.1 GB. That volume is sealed and
+/// read-only, so nothing in it can be removed either.
+#[derive(Debug, Clone)]
+pub struct RuntimeImage {
+    pub name: String,
+    /// The folder a saved copy is kept in: `iOS-27.0-24A434`.
+    pub folder: String,
+    /// What `simctl runtime delete` takes. `None` when there is no `simctl`.
+    pub id: Option<String>,
+    pub size_bytes: u64,
+    pub size_kb: u64,
+    pub path: PathBuf,
+    pub deletable: bool,
+    /// A checked copy on another volume, see [`saved_copy_in`].
+    pub saved_copy: Option<PathBuf>,
+}
+
+fn platform_name(identifier: &str) -> &str {
+    match identifier.rsplit('.').next().unwrap_or(identifier) {
+        "iphonesimulator" => "iOS",
+        "appletvsimulator" => "tvOS",
+        "watchsimulator" => "watchOS",
+        "xrsimulator" => "visionOS",
+        other => other,
+    }
+}
+
+/// The disk images in `simctl runtime list -j`, biggest first. Runtimes kept as
+/// plain folders are left to [`runtime_bundles_in`], which measures them.
+///
+/// `None` means the listing could not be read: unknown, not "none installed".
+pub fn parse_runtime_images(json: &[u8]) -> Option<Vec<RuntimeImage>> {
+    let v: serde_json::Value = serde_json::from_slice(json).ok()?;
+    let mut out: Vec<RuntimeImage> = v
+        .as_object()?
+        .iter()
+        .filter_map(|(key, r)| {
+            let get = |k: &str| r.get(k).and_then(|x| x.as_str());
+            let path = PathBuf::from(get("path")?);
+            let image = get("kind").is_some_and(|k| k.contains("Disk Image"))
+                || get("mountPath").is_some()
+                || path.extension().is_some_and(|x| x == "dmg");
+            if !image {
+                return None;
+            }
+            let size_bytes = r.get("sizeBytes")?.as_u64()?;
+            let os = platform_name(get("platformIdentifier").unwrap_or("Simulator"));
+            let version = get("version").unwrap_or("?");
+            let build = get("build").unwrap_or("?");
+            Some(RuntimeImage {
+                name: format!("{os} {version} ({build})"),
+                folder: format!("{os}-{version}-{build}"),
+                id: Some(get("identifier").unwrap_or(key).to_string()),
+                size_bytes,
+                size_kb: size_bytes.div_ceil(1024),
+                path,
+                deletable: r
+                    .get("deletable")
+                    .and_then(|d| d.as_bool())
+                    .unwrap_or(false),
+                saved_copy: None,
+            })
+        })
+        .collect();
+    out.sort_by_key(|r| std::cmp::Reverse(r.size_bytes));
+    Some(out)
+}
+
+/// Images found on disk when there is no `simctl` to ask, that is without Xcode.
+pub fn left_behind_images_in(assets: &Path) -> Vec<RuntimeImage> {
+    let mut found: Vec<(String, PathBuf)> = vec![];
+    for kind in std::fs::read_dir(assets).into_iter().flatten().flatten() {
+        let kind_name = kind.file_name().to_string_lossy().to_string();
+        let Some(os) = kind_name
+            .strip_prefix("com_apple_MobileAsset_")
+            .and_then(|n| n.strip_suffix("SimulatorRuntime"))
+        else {
+            continue;
+        };
+        let os = match os {
+            "appleTVOS" => "tvOS",
+            "xrOS" => "visionOS",
+            other => other,
+        };
+        for asset in std::fs::read_dir(kind.path())
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
+            let path = asset.path();
+            if path.extension().is_some_and(|x| x == "asset") {
+                found.push((os.to_string(), path));
             }
         }
     }
-    if found.is_empty() {
-        return vec![];
-    }
+    let sizes = du_many_kb(&found.iter().map(|(_, p)| p.clone()).collect::<Vec<_>>());
+    let mut out: Vec<RuntimeImage> = found
+        .into_iter()
+        .filter_map(|(os, path)| {
+            let kb = sizes.get(&path).copied().filter(|kb| *kb > 0)?;
+            Some(RuntimeImage {
+                name: format!("{os} runtime"),
+                folder: String::new(),
+                id: None,
+                size_bytes: kb * 1024,
+                size_kb: kb,
+                path,
+                deletable: false,
+                saved_copy: None,
+            })
+        })
+        .collect();
+    out.sort_by_key(|r| std::cmp::Reverse(r.size_kb));
+    out
+}
+
+/// Runtimes kept as plain folders, the way older Xcodes installed them. Links
+/// are skipped: what they point at is counted where it is.
+pub fn runtime_bundles_in(root: &Path) -> Vec<(PathBuf, u64)> {
+    let found: Vec<PathBuf> = std::fs::read_dir(root)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
+        .map(|e| e.path())
+        .collect();
     let sizes = du_many_kb(&found);
     let mut out: Vec<(PathBuf, u64)> = found
         .into_iter()
@@ -277,4 +398,154 @@ pub fn runtime_volumes() -> Vec<(PathBuf, u64)> {
         .collect();
     out.sort_by_key(|(_, kb)| std::cmp::Reverse(*kb));
     out
+}
+
+/// `f`'s answer, or `None` once `patience` runs out. The thread of a share that
+/// never answers is left behind: a blocked file system call can't be stopped.
+pub fn within<T: Send + 'static>(
+    patience: Duration,
+    f: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(f());
+    });
+    rx.recv_timeout(patience).ok()
+}
+
+/// A checked copy of `image` in one of `roots`: a folder named after the
+/// runtime, holding its `.asset` folder and the `SHA256SUMS` written when the
+/// copy was checked. The image must be on that list and have the same size. A
+/// `.partial` folder is a copy that was never finished.
+pub fn saved_copy_in(roots: &[PathBuf], image: &RuntimeImage) -> Option<PathBuf> {
+    if image.folder.is_empty() {
+        return None;
+    }
+    roots.iter().map(|r| r.join(&image.folder)).find(|dir| {
+        let Ok(sums) = std::fs::read_to_string(dir.join("SHA256SUMS")) else {
+            return false;
+        };
+        let assets = std::fs::read_dir(dir).into_iter().flatten().flatten();
+        assets
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x == "asset"))
+            .any(|asset| {
+                sums.lines()
+                    .filter_map(|l| l.split_once("  ").map(|(_, rel)| rel))
+                    .filter(|rel| rel.ends_with(".dmg"))
+                    .any(|rel| {
+                        std::fs::metadata(asset.join(rel))
+                            .is_ok_and(|m| m.len() == image.size_bytes)
+                    })
+            })
+    })
+}
+
+/// `Offload/simulators` on every mounted volume.
+fn saved_copy_roots() -> Vec<PathBuf> {
+    std::fs::read_dir("/Volumes")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
+        .map(|e| e.path().join("Offload/simulators"))
+        .collect()
+}
+
+/// Every runtime image on this Mac, with its saved copy when there is one.
+fn runtime_images() -> Vec<RuntimeImage> {
+    let listed = simctl().and_then(|s| {
+        let out = Command::new(s)
+            .args(["runtime", "list", "-j"])
+            .output()
+            .ok()?;
+        out.status
+            .success()
+            .then(|| parse_runtime_images(&out.stdout))
+            .flatten()
+    });
+    let images = listed.unwrap_or_else(|| left_behind_images_in(Path::new(MOBILE_ASSETS)));
+    if images.is_empty() {
+        return images;
+    }
+    let asked = images.clone();
+    within(SHARE_PATIENCE, move || {
+        let roots = saved_copy_roots();
+        asked
+            .into_iter()
+            .map(|r| RuntimeImage {
+                saved_copy: saved_copy_in(&roots, &r),
+                ..r
+            })
+            .collect()
+    })
+    .unwrap_or(images)
+}
+
+/// The runtimes card: what each one really takes, and the command that removes
+/// it. Alpheus shows the command and leaves running it to the user.
+pub fn runtime_card(images: &[RuntimeImage], bundles: &[(PathBuf, u64)]) -> Option<Card> {
+    use crate::exec::fmt;
+
+    let size_kb = images.iter().map(|r| r.size_kb).sum::<u64>()
+        + bundles.iter().map(|(_, kb)| kb).sum::<u64>();
+    if size_kb < 1024 {
+        return None;
+    }
+    let command = |r: &RuntimeImage| {
+        r.id.as_ref()
+            .filter(|_| r.deletable)
+            .map(|id| format!("xcrun simctl runtime delete {id}"))
+    };
+    let only = match (images, bundles) {
+        ([one], []) => command(one),
+        _ => None,
+    };
+
+    let mut lines = vec![];
+    for r in images {
+        lines.push(format!("{}  ·  {}", fmt(r.size_kb), r.name));
+        if let Some(copy) = &r.saved_copy {
+            lines.push(format!("    checked copy in {}", copy.display()));
+        }
+        if only.is_none() {
+            lines.extend(command(r).map(|c| format!("    {c}")));
+        }
+    }
+    for (p, kb) in bundles {
+        lines.push(format!("{}  ·  {}", fmt(*kb), p.display()));
+    }
+
+    let how = if images.iter().any(|r| r.id.is_some()) {
+        "Remove one in Xcode → Settings → Components, or with the command shown."
+    } else {
+        "Only Xcode can remove one (Xcode → Settings → Components), and it is not installed here."
+    };
+    Some(Card {
+        id: "xcode-sim-runtimes".into(),
+        title: "Simulator runtimes".into(),
+        description: format!(
+            "The systems simulators run, each kept as a disk image and sized by that image. {how} Xcode downloads a runtime again when you need it."
+        ),
+        tier: Tier::Manual,
+        size_kb,
+        paths: images
+            .iter()
+            .map(|r| &r.path)
+            .chain(bundles.iter().map(|(p, _)| p))
+            .map(|p| p.to_string_lossy().to_string())
+            .collect(),
+        proof: Some(lines.join("\n")),
+        action: ActionKind::Explain,
+        command_display: only,
+    })
+}
+
+/// The runtimes card for this Mac. Independent of the devices: a runtime with
+/// no simulator left still takes its space.
+pub fn scan_runtimes() -> Option<Card> {
+    runtime_card(
+        &runtime_images(),
+        &runtime_bundles_in(Path::new(RUNTIME_BUNDLES)),
+    )
 }
