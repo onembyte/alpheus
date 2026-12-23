@@ -1,5 +1,6 @@
 import type { HistoryEntry } from "../types";
 import { fmtDate, fmtKB } from "../format";
+import { gainNote } from "../storage/gain";
 
 const METHOD_LABEL: Record<string, string> = {
   trash: "moved to Trash",
@@ -30,7 +31,7 @@ export default function HistoryPanel({ entries }: { entries: HistoryEntry[] }) {
           className="mono flex-none whitespace-nowrap text-[10.5px]"
           style={{ color: "var(--txt3)" }}
         >
-          {fmtKB(total)} reclaimed across {entries.length} action{entries.length === 1 ? "" : "s"}
+          {fmtKB(total)} removed across {entries.length} action{entries.length === 1 ? "" : "s"}
         </div>
       </div>
 
@@ -41,7 +42,7 @@ export default function HistoryPanel({ entries }: { entries: HistoryEntry[] }) {
         <span className="w-[118px] flex-none">When</span>
         <span className="min-w-0 flex-1">Action</span>
         <span className="w-[110px] flex-none text-right">Method</span>
-        <span className="w-[76px] flex-none text-right">Freed</span>
+        <span className="w-[76px] flex-none text-right">Removed</span>
       </div>
 
       {[...entries].reverse().map((e, i) => (
@@ -57,6 +58,11 @@ export default function HistoryPanel({ entries }: { entries: HistoryEntry[] }) {
             style={{ color: "var(--txt)" }}
           >
             {e.title}
+            {gainNote(e) && (
+              <span className="mono ml-2 text-[10.5px] font-normal" style={{ color: "var(--txt2)" }}>
+                {gainNote(e)}
+              </span>
+            )}
           </span>
           <span
             className="mono w-[110px] flex-none text-right text-[10.5px]"

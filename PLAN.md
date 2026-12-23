@@ -137,7 +137,7 @@ background. Proposed; waiting for Franco's go-ahead on the format.
         not answer in 3 s is given up on. Tried against the real iOS 27.0 copy: found in 10 ms.
       - **Also fixed:** runtimes were never shown when no simulator device was left.
       - **Not checked yet:** the card in the running app with a runtime installed (none is on this Mac).
-- [ ] F2 Space Alpheus never saw (Franco, 2026-12-13: "why alpheus do not see those??? its really important to
+- [x] F2 Space Alpheus never saw (Franco, 2026-12-13: "why alpheus do not see those??? its really important to
       send all this info to the alpheus session to fix that"). The Mac had 0.4 GB free and could not install the
       macOS 27.3 update (about 15 to 20 GB needed). Alpheus 0.9.1 showed 1.6 GB reclaimable; a manual `du -sxk`
       pass by an HQ session the same evening found about 45 GB it never showed. Measured 2026-12-13:
@@ -209,6 +209,16 @@ background. Proposed; waiting for Franco's go-ahead on the format.
         `~/.npm/_npx`, the tools `npx` installs and never clears (0.55 GB of 0.7 today; taken to be most of the
         1.6 GB on 2026-12-13, which can't be measured any more). New card "Tools npx keeps" (`npx_cache.rs`, 6 tests):
         a decision, so auto-clean never takes it; folders a running program uses are skipped at scan and again at
-        removal, as are folders changed in the last day. `~/.nuget/packages` (1.3 GB) was missed the same way and is
-        now in the package-manager card, which is safe tier: auto-clean takes it too where that card is ticked.
-      - **Left in F2:** History recording what `df` really gained.
+        removal, as are folders changed in the last day. `~/.nuget/packages` (1.3 GB) was missed the same way and has
+        its own card, "NuGet packages": auto-clean is on for the package-manager card on this Mac (daily), and a card
+        already ticked must not grow without Franco knowing. The new card is safe tier and not ticked.
+      - **Done 2026-12-22, what the disk really gained** (`exec::with_gain`, 7 tests; `src/storage/gain.ts`, 3 tests):
+        `df` is read before and after each removal, again for up to 3 s while the gain is short, because APFS gives
+        space back late. History keeps both figures and says "disk gained 9.2 GB" where it is clearly less than what
+        was removed (its column is now "Removed"); so does the message after a removal. A move to the Trash records
+        no gain, since the Trash still holds it. Older entries still load.
+      - **CI** now runs the five newer Rust test files too (it names them one by one, and `hidden_space_test` was never
+        added). Not run on Linux yet: that happens at the next push.
+      - **State 2026-12-22:** F2 is built; 115 Rust and 49 frontend tests pass on this Mac and the whole app compiles.
+        Waiting for Franco: installing the frontend packages (a download) so the new Unexplained section and History
+        can be looked at in the running app, then a push and a release.

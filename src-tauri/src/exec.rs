@@ -11,6 +11,7 @@ use crate::scan::{self, ActionKind, Card, Tier};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Duration;
 
 #[derive(Serialize)]
 pub struct DryRunEntry {
@@ -35,6 +36,10 @@ pub struct ExecResult {
     /// Whether anything was actually removed. A command can exit 0 and change
     /// nothing; the UI must not retire a card on the strength of an exit code.
     pub effective: bool,
+    /// What the disk itself gained, from `df` before and after. `freed_kb` is
+    /// what `du` counted, and `du` counts blocks that APFS clones share once for
+    /// each clone. `None` when nothing was to be gained yet: the Trash.
+    pub disk_gain_kb: Option<u64>,
 }
 
 const FIVE_GB_KB: u64 = 5 * 1024 * 1024;
@@ -160,7 +165,60 @@ pub fn dry_run(card: &Card) -> Result<DryRun, String> {
     }
 }
 
+/// How many times to ask `df` again while the gain is short of what was removed.
+const GAIN_TRIES: usize = 10;
+const GAIN_PAUSE: Duration = Duration::from_millis(300);
+/// A gap smaller than this is other programs writing, not worth a word.
+const GAIN_GAP_KB: u64 = 100 * 1024;
+
+/// Whether the disk gained clearly less than was removed.
+fn short(gained_kb: u64, removed_kb: u64) -> bool {
+    gained_kb < removed_kb / 10 * 9 && removed_kb - gained_kb >= GAIN_GAP_KB
+}
+
+/// Adds what the disk gained since `before_kb` were free. APFS gives space back
+/// over a few seconds, so a short gain is read again after a `pause`, and the
+/// best reading counts: other programs keep writing meanwhile.
+pub fn with_gain(
+    mut res: ExecResult,
+    before_kb: u64,
+    free_kb: impl Fn() -> u64,
+    pause: impl Fn(),
+) -> ExecResult {
+    if res.method == "trash" || !res.effective {
+        return res;
+    }
+    let read = || free_kb().saturating_sub(before_kb);
+    let mut gained = read();
+    for _ in 0..GAIN_TRIES {
+        if !short(gained, res.freed_kb) {
+            break;
+        }
+        pause();
+        gained = gained.max(read());
+    }
+    if short(gained, res.freed_kb) {
+        res.message = format!(
+            "{} The disk gained {}: copies that share space free it only once, and other programs write meanwhile.",
+            res.message,
+            fmt(gained)
+        );
+    }
+    res.disk_gain_kb = Some(gained);
+    res
+}
+
 pub fn execute(card: &Card) -> Result<ExecResult, String> {
+    let before_kb = crate::disk::usage().free_kb;
+    Ok(with_gain(
+        remove(card)?,
+        before_kb,
+        || crate::disk::usage().free_kb,
+        || std::thread::sleep(GAIN_PAUSE),
+    ))
+}
+
+fn remove(card: &Card) -> Result<ExecResult, String> {
     match card.action {
         ActionKind::Explain => Err("This card is informational — nothing to execute.".into()),
         ActionKind::Command => run_command_card(card),
@@ -180,6 +238,7 @@ pub fn execute(card: &Card) -> Result<ExecResult, String> {
                     method,
                     message: format!("Emptied the Trash — {} freed.", fmt(total_kb)),
                     effective: true,
+                    disk_gain_kb: None,
                 });
             }
 
@@ -198,6 +257,7 @@ pub fn execute(card: &Card) -> Result<ExecResult, String> {
                         paths.len()
                     ),
                     effective: true,
+                    disk_gain_kb: None,
                 })
             } else {
                 trash::delete_all(&paths).map_err(|e| e.to_string())?;
@@ -209,6 +269,7 @@ pub fn execute(card: &Card) -> Result<ExecResult, String> {
                         fmt(total_kb)
                     ),
                     effective: true,
+                    disk_gain_kb: None,
                 })
             }
         }
@@ -348,6 +409,7 @@ fn run_command_card(card: &Card) -> Result<ExecResult, String> {
         method: "command".into(),
         message,
         effective,
+        disk_gain_kb: None,
     })
 }
 

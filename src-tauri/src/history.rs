@@ -9,7 +9,12 @@ pub struct HistoryEntry {
     pub timestamp: u64,
     pub card_id: String,
     pub title: String,
+    /// What was removed, as `du` counted it.
     pub freed_kb: u64,
+    /// What the disk gained from it. `None` for a move to the Trash, and in
+    /// older entries, from before it was measured.
+    #[serde(default)]
+    pub disk_gain_kb: Option<u64>,
     pub method: String,
     /// True when an automatic cleanup ran this, not a click.
     #[serde(default)]

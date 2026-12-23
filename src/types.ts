@@ -43,7 +43,10 @@ export interface HistoryEntry {
   timestamp: number;
   card_id: string;
   title: string;
+  /** What was removed, as `du` counted it. */
   freed_kb: number;
+  /** What the disk gained from it; null or missing when not measured. */
+  disk_gain_kb?: number | null;
   method: string;
   auto: boolean;
 }
