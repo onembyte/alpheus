@@ -56,15 +56,20 @@ Finding and cleaning them usually means running messy, unsafe `du` and `find -de
   - **Rust Projects**: Cargo `target/` build directories.
   - **JavaScript / Web**: `node_modules` (verified against git status before offering one-click deletion) and `.next` build outputs.
   - **Python**: `__pycache__`, `.pytest_cache`, `.ruff_cache`, `.mypy_cache`, and pip/uv/poetry caches.
-  - **Package Managers**: Pacman cache (`/var/cache/pacman/pkg`), Yay / AUR build cache (`~/.cache/yay`), npm, pnpm, NuGet, Go modules, Playwright browsers, Homebrew.
+  - **Package Managers**: Pacman cache (`/var/cache/pacman/pkg`), Yay / AUR build cache (`~/.cache/yay`), npm, pnpm, NuGet, Go modules, Playwright browsers, Homebrew. Tools `npx` keeps are listed by name for review; ones a running program uses are left out.
   - **Containers & Runtimes**: Docker & Podman (`docker system prune`), Colima VM disks, Flatpak unused runtimes (`flatpak uninstall --unused`).
   - **System Logs & Coredumps**: Systemd journal logs (`journalctl --vacuum-size`), crash coredumps (`/var/lib/systemd/coredump`).
   - **App Scratch & Caches**: `~/.cache` (Linux) and `~/Library/Caches` (macOS), Spotify cache, VS Code cached extensions.
   - **Stale Downloads**: Unaccessed large files in `~/Downloads` untouched for >30 days.
-  - **macOS Specific**: Xcode DerivedData, iOS DeviceSupport symbols, iOS Simulators, Time Machine APFS snapshots.
+  - **macOS Specific**: Xcode DerivedData, iOS DeviceSupport symbols, iOS Simulators and their runtimes, Time Machine APFS snapshots, app copies Chromium browsers leave in the temp folder, virtual machine disks kept by apps, and old tool data in `~/.cache`.
   - **Superseded Builds** (review before removing): old Autodesk Fusion builds and Codex app-server releases left beside the current one, which is read from the updater's own markers and always kept; Feedback Assistant sysdiagnose bundles.
   - **Ollama Models** (review before removing): one card per local model, sized from the layers only that model uses — layers shared with another model are kept.
   - **Trash**: FreeDesktop Trash (`~/.local/share/Trash`) and macOS Trash (`~/.Trash`).
+
+- **Nothing Hidden** (desktop app):
+  - *Storage detail* measures the whole disk in the background, by the categories System Settings uses, and every row opens into its folders.
+  - *Unexplained* lists every folder of 1 GB or more that no cleanup card covers, so a new space hog shows up even when Alpheus has no rule for it. For information only: it offers no action.
+  - *History* keeps what was removed and, where the disk gained clearly less (files that share blocks), what it really gained.
 
 - **Proven Safe Before Deleting**:
   - `node_modules` are only marked safe when the git repo is *clean, has a remote, and has zero unpushed commits* — the card displays the git proof.
@@ -242,6 +247,8 @@ xattr -d com.apple.quarantine /Applications/Alpheus.app
 │   ├── src/rules.rs        # User custom rules (~/.config/alpheus/rules.json)
 │   ├── src/disk.rs         # POSIX disk usage parser
 │   ├── src/history.rs      # JSON action log
+│   ├── src/breakdown.rs    # Whole-disk walk behind Storage detail
+│   ├── src/unexplained.rs  # Folders no card covers
 │   ├── src/google.rs       # Google Drive BYOK integration
 │   └── src/lib.rs          # Core library & Tauri bindings
 ├── plugins/omarchy.alpheus/ # Omarchy Quickshell Widget
