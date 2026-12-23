@@ -7,7 +7,7 @@ use alpheus_lib::exec;
 use alpheus_lib::npx_cache;
 use alpheus_lib::scan::{self, ActionKind, Tier};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 
@@ -139,20 +139,24 @@ fn a_folder_without_a_readable_package_json_still_counts() {
     assert!(card.proof.unwrap().contains("cccc"));
 }
 
+/// Automatic cleaning works card by card, so a card that is already ticked must
+/// not grow to hold more than it did when it was: NuGet gets its own.
 #[test]
-fn package_caches_include_nuget_and_leave_npx_to_its_card() {
+fn nuget_has_its_own_card_and_the_ticked_one_does_not_grow() {
     let h = Home::new("pkg");
-    h.file(".npm/_cacache/content-v2/a", 10);
-    h.file(".npm/_npx/aaaa/node_modules/a", 10);
-    h.file(".nuget/packages/newtonsoft.json/a", 10);
-    let found = scan::package_caches(&h.0);
-    let has = |rel: &str| found.contains(&h.0.join(rel));
-    assert!(has(".npm/_cacache"));
-    assert!(has(".nuget/packages"));
-    assert!(!found.iter().any(|p| p.starts_with(h.npx())));
-    assert!(
-        !found.contains(&h.0.join(".npm")),
-        "npm's settings and logs stay"
-    );
-    assert!(found.iter().all(|p| Path::new(p).exists()));
+    h.file(".npm/_cacache/content-v2/a", 2000);
+    h.file(".npm/_npx/aaaa/node_modules/a", 2000);
+    h.file(".nuget/packages/newtonsoft.json/a", 2000);
+    let cards = scan::fixed_cards(&h.0);
+    let paths = |id: &str| -> Vec<PathBuf> {
+        cards
+            .iter()
+            .filter(|c| c.id == id)
+            .flat_map(|c| c.paths.iter().map(PathBuf::from))
+            .collect()
+    };
+    assert_eq!(paths("pkg-caches"), [h.0.join(".npm/_cacache")]);
+    assert_eq!(paths("nuget-packages"), [h.0.join(".nuget/packages")]);
+    assert!(!exec::RM_ALLOWED.contains(&"nuget-packages"));
+    assert_eq!(cards.len(), 2);
 }
