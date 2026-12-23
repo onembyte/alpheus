@@ -297,6 +297,9 @@ const SYSTEM: &[(&str, &str)] = &[
 /// What a listed folder is, for the ones people ask about.
 pub fn what_is(path: &str, home: &Path) -> Option<&'static str> {
     let path = Path::new(path);
+    if path == home {
+        return Some("Your home folder.");
+    }
     if let Ok(rel) = path.strip_prefix(home) {
         if rel.starts_with("Library/Group Containers") {
             let name = rel.to_string_lossy();

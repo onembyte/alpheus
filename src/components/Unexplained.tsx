@@ -1,7 +1,21 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { headline, shownRows } from "../breakdown/unexplained";
 import { fmtBytes, shortenPath } from "../format";
 import type { UnexplainedReport } from "../types";
+
+/** A path that wraps after a slash, never inside a name that fits. */
+function Path({ path }: { path: string }) {
+  return path.split("/").map((name, i) => (
+    <Fragment key={i}>
+      {i > 0 && (
+        <>
+          /<wbr />
+        </>
+      )}
+      {name}
+    </Fragment>
+  ));
+}
 
 /**
  * Folders of 1 GB or more that no card covers. Information only: Alpheus
@@ -30,10 +44,10 @@ export default function Unexplained({ report }: { report: UnexplainedReport }) {
           <li key={r.path} className="hairline-b flex min-w-0 items-baseline gap-3 py-2">
             <div className="min-w-0 flex-1">
               <div
-                className="mono selectable break-all text-[11px]"
+                className="mono selectable text-[11px] [overflow-wrap:anywhere]"
                 style={{ color: "var(--txt)" }}
               >
-                {shortenPath(r.path)}
+                <Path path={shortenPath(r.path)} />
               </div>
               {(r.what || r.rest) && (
                 <div className="text-[10.5px] leading-snug" style={{ color: "var(--txt3)" }}>

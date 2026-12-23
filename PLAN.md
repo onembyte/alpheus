@@ -108,6 +108,7 @@ background. Proposed; waiting for Franco's go-ahead on the format.
 
 ### Phase C: release (only when asked)
 - [x] Version bump to **0.9.1** (Franco, 2026-10-15), universal DMG, release
+- [ ] Version bump to **0.9.2** (Franco, 2026-12-22: "Yes" to the packages, the push and this release): F1 and F2.
 
 ### Fixes reported by Franco
 - [x] F1 Simulator runtimes: size the image, not its mount (Franco, 2026-10-24: "add it to
@@ -219,6 +220,10 @@ background. Proposed; waiting for Franco's go-ahead on the format.
         no gain, since the Trash still holds it. Older entries still load.
       - **CI** now runs the five newer Rust test files too (it names them one by one, and `hidden_space_test` was never
         added). Not run on Linux yet: that happens at the next push.
-      - **State 2026-12-22:** F2 is built; 115 Rust and 49 frontend tests pass on this Mac and the whole app compiles.
-        Waiting for Franco: installing the frontend packages (a download) so the new Unexplained section and History
-        can be looked at in the running app, then a push and a release.
+      - **Looked at in the running app 2026-12-22** (a test copy with its own identifier, so Franco's settings and his
+        daily automatic cleaning were not involved): Unexplained showed 146 GB in 60 folders and "Show 52 more"
+        opened the rest; History showed "disk gained 9.2 GB" on a sample 12 GB entry and loaded an entry from before
+        the change; the free figure changed by itself; NuGet has its own card. Two fixes came out of it: long paths
+        now wrap after a slash, and the bare `~` row says it is the home folder. 115 Rust and 49 frontend tests pass.
+      - **Left for later:** the runtimes card with a runtime installed, and the icons in the older screens
+        (Franco's no-icons rule), to be shown to him before they ship.

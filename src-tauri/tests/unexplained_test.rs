@@ -253,6 +253,8 @@ fn known_folders_are_named() {
         .unwrap()
         .contains("Claude Code"));
     assert!(what("/private/tmp/x").unwrap().contains("Temporary"));
+    // Shown as a bare "~", which says little by itself; only the folder itself.
+    assert!(what("/Users/me").unwrap().contains("home folder"));
     // `.npm-global` is not `.npm`, and somebody else's home is not this one.
     assert!(!what("/Users/me/.npm-global/lib").unwrap().contains("cache"));
     assert_eq!(what("/Users/you/.claude/projects"), None);
